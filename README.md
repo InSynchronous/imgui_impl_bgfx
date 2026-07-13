@@ -23,25 +23,29 @@ Bringing your own shader and texture sampler to the backend is the expected defa
 
 A set of callback functions that we specifically ask you to provide that cross the bridge from bgfx to the platform (backend).
 
-The backend would probably don't work or crash on creating a new viewport if you don't provide them.
+The backend would probably **don't work or crash** on creating a new viewport if you don't provide them.
 
 Currently there are two of them:
 
 1. `void* getNativeWindowHandle(const ImGuiViewport& viewport)`: This callback must return the **OS native window handle** that bgfx needs for rendering. Refer to your platform backend's documentation to see how they put the information needed to `ImGuiViewport` so you can implement this function correctly.
 
-   ImGui commonly exposes backend window information through `viewport.PlatformHandle` and `viewport.PlatformHandleRaw`. ImGui documents `PlatformHandle` as a **higher-level platform window handle** and `PlatformHandleRaw` as a **lower-level platform-native window handle**; on current ImGui, `PlatformHandleRaw` is explicitly described as expected to be an `HWND` on Win32 and **unused for other platforms**.
+   ImGui commonly exposes backend window information through `viewport.PlatformHandle` and `viewport.PlatformHandleRaw`.
 
-   The commonly followed contract is in two fields: `PlatformHandle` and `PlatformHandleRaw`. The former is a "higher level handle" that often cannot be used directly with bgfx but can be used to get the native window handle with some platform/library-specific API calls; the latter is a "lower level handle" that often is the native window handle or can be easily converted to the native window handle with some more API calls.
+   ImGui documents `PlatformHandle` as a **higher-level platform window handle** and `PlatformHandleRaw` as a **lower-level platform-native window handle**, and is explicitly expected to be an `HWND` on Windows and **unused for other platforms**.
 
-   Because of that, the default implementation that simply returns `viewport.PlatformHandleRaw` is **only a placeholder, not a solution**. It is **expected** that you provide your own implementation for abstraction layers such as SDL/GLFW/custom engines.
+   Because of that, the default implementation that simply returns `viewport.PlatformHandleRaw` is **only a placeholder** and will **only work on Windows**. It is **required** that you **provide your own implementation** for abstraction layers such as SDL/GLFW/custom engines, or for other native platforms.
 
-   For example, on SDL3, they store `SDL_GetWindowID(window)` in `viewport.PlatformHandle` and `viewport.PlatformHandleRaw` is not consistent, so you call 
+   For other native platforms, you can check `PlatformHandle`'s documentation to see how to convert it into bgfx's expected native window handle, probably with some OS API calls.
+
+   For SDL3, reach out to [CherryGrove](https://github.com/cherryridge/CherryGrove/blob/canary/src/window.hpp) for a working implementation.
 
 2. `ImVec2 getFrameBufferScale(const ImGuiViewport& viewport)`: Return the number of **framebuffer pixels per ImGui logical unit** for this viewport. This is used to convert logical ImGui coordinates and sizes into actual framebuffer pixel sizes for rendering and clipping.
 
    This is different from content/DPI scaling: framebuffer scale answers “how many framebuffer pixels do I render for one ImGui unit?”, while DPI/content scale answers “how large should UI content appear to the user on this display?”
 
-   The default one simply returns `viewport.FramebufferScale` and defaults to `{1, 1}` if not presented. This is usually sufficient **if the platform backend keeps `viewport.FramebufferScale` updated correctly**, which can be assumed if you're using a competent one.
+   The default one simply returns `viewport.FramebufferScale` and defaults to `{1, 1}` if not presented.
+
+   This implementation is **usually sufficient**, if the **platform backend is competent enough** and it keeps `viewport.FramebufferScale` updated correctly, like SDL3.
 
 ## Usage
 
@@ -53,13 +57,13 @@ Include the header:
 #include "imgui_impl_bgfx.hpp"
 ```
 
-And you are good to go. You shouldn't include other headers.
+And you are good to go. **You shouldn't include other headers**.
 
 Check out the file itself for available functions. TL;DR: We mostly follow the conventional renderer backend contract, except you don't need to call `ImGui_Implbgfx_NewFrame` on new frames.
 
 ### Custom Header Paths
 
-This backend uses [CherryGrove](https://github.com/cherryridge/CherryGrove)'s inclusion paths for bgfx and ImGui headers by default. If you have different paths in your project, check out `inclusions.hpp` and define the macros.
+This backend uses [CherryGrove](https://github.com/cherryridge/CherryGrove)'s inclusion paths for bgfx and ImGui headers by default. If you have different paths in your project, check out [`inclusions.hpp`](./inclusions.hpp) and define the macros.
 
 ### Extra Functions
 
